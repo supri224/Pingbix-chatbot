@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Pingbix Chatbot</title>
+  <style>
+    body { font-family: Arial, sans-serif; }
+
+    .chatbot-container {
+      position: fixed; bottom: 20px; right: 20px;
+      width: 350px; height: 450px;
+      border-radius: 12px; box-shadow: 0 0 15px rgba(0,0,0,0.2);
+      display: flex; flex-direction: column; overflow: hidden; background: #fff;
+    }
+    .chatbot-header {
+      background: #007bff; color: #fff; display: flex;
+      align-items: center; justify-content: space-between; padding: 10px;
+    }
+    .chatbot-header img { width: 30px; height: 30px; border-radius: 50%; margin-right: 8px; }
+    .chatbot-header h2 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+    .chatbot-header button { background: transparent; border: none; color: #fff; font-size: 20px; cursor: pointer; }
+
+    .chat-body { flex: 1; padding: 10px; overflow-y: auto; background: #f9f9f9; }
+    .message { margin: 8px 0; max-width: 70%; padding: 8px 12px; border-radius: 12px;
+      font-size: 14px; line-height: 1.4; word-wrap: break-word; }
+    .user-message { background: #007bff; color: #fff; margin-left: auto; border-bottom-right-radius: 2px; }
+    .bot-message  { background: #eaeaea; color: #000; margin-right: auto; border-bottom-left-radius: 2px; }
+
+    .chat-form { display: flex; align-items: center; padding: 10px; border-top: 1px solid #ddd; background: #fff; }
+    .message-input { flex: 1; border: none; outline: none; padding: 8px; border-radius: 20px; background: #f0f0f0; margin-right: 8px; }
+    .chat-form button { background: #007bff; border: none; border-radius: 50%; width: 36px; height: 36px; display: grid; place-items: center; color: #fff; cursor: pointer; margin-left: 4px; }
+
+    /* Optional: floating launcher */
+    .launcher {
+      position: fixed; bottom: 20px; right: 20px; width: 56px; height: 56px; border-radius: 50%;
+      background: #007bff; color: #fff; display: grid; place-items: center; box-shadow: 0 4px 10px rgba(0,0,0,.2);
+      cursor: pointer; z-index: 9999; display: none;
+    }
+  </style>
+</head>
+<body>
+  <!-- Custom floating chatbot -->
+  <div class="chatbot-container" id="bixy">
+    <div class="chatbot-header">
+      <h2><img src="https://cdn-icons-png.flaticon.com/512/4712/4712035.png" alt="Bot"> Bixy</h2>
+      <button id="close-bixy">×</button>
+    </div>
+    <div class="chat-body" id="bixy-body">
+      <div class="message bot-message">Hello! How can I help you today?</div>
+    </div>
+    <form class="chat-form" id="bixy-form">
+      <input type="text" class="message-input" id="bixy-input" placeholder="Type a message..." />
+      <input type="file" id="bixy-file" accept="image/*" style="display:none" />
+      <button type="button" id="bixy-attach">📎</button>
+      <button type="submit" id="bixy-send">➤</button>
+    </form>
+  </div>
+
+  <!-- Launcher button -->
+  <div class="launcher" id="bixy-launcher">💬</div>
+
+  <!-- Load Pingbix logic (headless-capable) and config -->
+  <script src="pingbix-webchat.js" defer></script>
+  <script src="pingbix-config.js" defer></script>
+
+  <!-- Wire your UI to the headless client -->
+  <script>
+    window.addEventListener("DOMContentLoaded", () => {
+      const client = window.PingbixClient || window.PingbixWebchat.createClient({ apiUrl: window.PINGBIX_API_URL });
+
+      const bixy = document.getElementById("bixy");
+      const launcher = document.getElementById("bixy-launcher");
+      const bodyEl = document.getElementById("bixy-body");
+      const form = document.getElementById("bixy-form");
+      const input = document.getElementById("bixy-input");
+      const closeBtn = document.getElementById("close-bixy");
+      const fileInput = document.getElementById("bixy-file");
+      const attachBtn = document.getElementById("bixy-attach");
+
+      function append(text, who) {
+        const div = document.createElement("div");
+        div.className = `message ${who}-message`;
+        div.textContent = text;
+        bodyEl.appendChild(div);
+        bodyEl.scrollTop = bodyEl.scrollHeight;
+      }
+
+      // send text
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const text = input.value.trim();
+        if (!text) return;
+        input.value = "";
+        append(text, "user");
+        try {
+          const answer = await client.send(text);
+          append(answer, "bot");
+        } catch (err) {
+          append("Error connecting to server.", "bot");
+        }
+      });
+
+      // handle file uploads
+      attachBtn.addEventListener("click", () => fileInput.click());
+
+      fileInput.addEventListener("change", async () => {
+        const file = fileInput.files[0];
+        if (!file) return;
+
+        append(`📷 Uploaded: ${file.name}`, "user");
+
+        try {
+          const answer = await client.sendFile(file);
+          append(answer, "bot");
+        } catch (err) {
+          append("Error uploading file.", "bot");
+        }
+      });
+
+      // open/close behaviors
+      closeBtn.addEventListener("click", () => {
+        bixy.style.display = "none";
+        launcher.style.display = "grid";
+      });
+      launcher.addEventListener("click", () => {
+        bixy.style.display = "flex";
+        launcher.style.display = "none";
+      });
+    });
+  </script>
+</body>
+</html>
